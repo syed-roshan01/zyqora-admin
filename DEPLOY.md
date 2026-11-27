@@ -123,3 +123,12 @@ Response (valid):
 Response (invalid):
 { "valid": false, "error": "Key has been revoked" }
 ```
+
+## Meta callbacks (Tech Provider)
+Endpoints (disabled/404 until `META_APP_SECRET` is set in Vercel env; server-side only):
+- `POST /api/meta/deauthorize`, `POST /api/meta/data-deletion`, `GET /api/meta/data-deletion/status?code=…`
+- Optional `META_PUBLIC_BASE_URL` (default `https://zyqora.in`) is the host used in the status `url` returned to Meta.
+- These live in this (admin) project. To serve them at `https://zyqora.in/api/meta/*`, add to the **zyqora.in** project's `vercel.json`
+  (replace the host with this project's real production domain):
+  `{ "rewrites": [{ "source": "/api/meta/:path*", "destination": "https://admin.zyqora.in/api/meta/:path*" }] }`
+  Verify with: `curl -i -X POST https://zyqora.in/api/meta/data-deletion -d signed_request=x` → expect 400 (not 404/405/HTML) once enabled.

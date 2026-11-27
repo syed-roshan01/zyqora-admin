@@ -168,3 +168,34 @@ test('onboarding: customer can cancel then resubmit; filters and search work; wh
     assert.equal((await call(admList.GET, req('/?assignee=unassigned', { method: 'GET', headers: A }))).json.total, 2);
     const ra = await call(relAdmin.GET, req('/', { method: 'GET', headers: A })); assert.equal(ra.status, 200); assert.ok(!ra.text.includes('pullSecret'));
 });
+
+// ---- Meta callbacks (deauthorize + data deletion) ----
+test('meta callbacks: disabled until META_APP_SECRET set, then verify signed_request', async () => {
+    const deauth = await import('../app/api/meta/deauthorize/route.js');
+    const del = await import('../app/api/meta/data-deletion/route.js');
+    const st = await import('../app/api/meta/data-deletion/status/route.js');
+    const form = (sr) => new Request('http://localhost/x', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'signed_request=' + encodeURIComponent(sr) });
+    const S = 'meta-secret-for-tests';
+    const mk = (payload, secret = S) => { const p = Buffer.from(JSON.stringify(payload)).toString('base64url'); return crypto.createHmac('sha256', secret).update(p).digest('base64url') + '.' + p; };
+    delete process.env.META_APP_SECRET;
+    assert.equal((await del.POST(form('a.b'))).status, 404);
+    assert.equal((await deauth.POST(form('a.b'))).status, 404);
+    process.env.META_APP_SECRET = S;
+    try {
+        const good = mk({ algorithm: 'HMAC-SHA256', user_id: '218471', issued_at: 1 });
+        assert.equal((await del.POST(form(mk({ algorithm: 'HMAC-SHA256', user_id: '1' }, 'wrong')))).status, 400);
+        assert.equal((await del.POST(form('garbage'))).status, 400);
+        assert.equal((await del.POST(form(mk({ algorithm: 'HMAC-SHA1', user_id: '1' })))).status, 400);
+        assert.equal((await del.POST(form(mk({ algorithm: 'HMAC-SHA256' })))).status, 400);
+        assert.equal((await del.POST(new Request('http://localhost/x', { method: 'POST', body: 'x'.repeat(9000) }))).status, 413);
+        const r = await del.POST(form(good)); assert.equal(r.status, 200);
+        const j = await r.json(); assert.match(j.confirmation_code, /^[a-f0-9]{24}$/);
+        assert.equal(j.url, 'https://zyqora.in/api/meta/data-deletion/status?code=' + j.confirmation_code);
+        assert.ok(!JSON.stringify(await kv.get('meta:del:' + j.confirmation_code)).includes('218471'));
+        const s = await st.GET(new Request(j.url)); assert.equal(s.status, 200); assert.match(await s.text(), /completed/);
+        assert.equal((await st.GET(new Request('http://localhost/s?code=../x'))).status, 400);
+        assert.equal((await st.GET(new Request('http://localhost/s?code=' + '0'.repeat(24)))).status, 404);
+        assert.equal((await deauth.POST(form(good))).status, 200);
+        assert.equal((await deauth.POST(form(mk({ algorithm: 'HMAC-SHA256', user_id: '1' }, 'x')))).status, 400);
+    } finally { delete process.env.META_APP_SECRET; }
+});
