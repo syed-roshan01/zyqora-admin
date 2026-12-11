@@ -132,3 +132,9 @@ Endpoints (disabled/404 until `META_APP_SECRET` is set in Vercel env; server-sid
   (replace the host with this project's real production domain):
   `{ "rewrites": [{ "source": "/api/meta/:path*", "destination": "https://admin.zyqora.in/api/meta/:path*" }] }`
   Verify with: `curl -i -X POST https://zyqora.in/api/meta/data-deletion -d signed_request=x` → expect 400 (not 404/405/HTML) once enabled.
+
+## Connect with Facebook (Meta Embedded Signup)
+- New secret env var **`WA_SIGNUP_KEY`**: at least 32 random characters. Seals the customer business token while it waits (max 10 minutes) for the customer's app to collect it. Without it (or without `META_APP_SECRET`) the `/api/wa-signup/*` endpoints return 404 and `/connect` shows "not available".
+- Optional: `META_APP_ID` (default Zyqora's app), `META_ES_CONFIG_ID` (Facebook Login for Business configuration id), `META_GRAPH_VERSION`.
+- Page: `https://admin.zyqora.in/connect?state=…` (opened by the Zyqora app). Meta settings needed: Facebook Login for Business → "Login with the JavaScript SDK" = Yes, Allowed Domains includes `https://admin.zyqora.in/`.
+- Data handling: Vercel KV briefly holds a signup record (`wasu:<state>`, 15 min) and, after Meta returns, the customer token AES-256-GCM encrypted (≤10 min, deleted on hand-over). Relay queue items from `/api/wa-relay/global` carry `v:1` so apps trust only server-verified events for Facebook-connected accounts.

@@ -26,7 +26,7 @@ export async function POST(req) {
     const wabas = [...new Set((payload.entry || []).map((e) => String(e.id)))];
     for (const w of wabas) {
         const id = await kv.get(`walr:waba:${w}`); if (!id) continue;
-        const n = await kv.rpush(queueKey(id), { i: crypto.randomUUID(), t: Date.now(), s: sig, b: body });
+        const n = await kv.rpush(queueKey(id), { i: crypto.randomUUID(), t: Date.now(), s: sig, b: body, v: 1 });   // v:1 = signature verified HERE with the App Secret (only this route may set it)
         if (n === 1) await kv.expire(queueKey(id), TTL_SEC); if (n > QUEUE_CAP) await kv.ltrim(queueKey(id), n - QUEUE_CAP, -1);
     }
     return NextResponse.json({ ok: true });

@@ -18,7 +18,7 @@ export async function POST(req) {
         const res = await p.exec();
         const items = res[ack > 0 ? 1 : 0] || [];
         if (checkRevoked && res[res.length - 1] === 1) return NextResponse.json({ ok: false, error: 'revoked' }, { status: 403 });
-        const events = items.map((e) => (typeof e === 'string' ? JSON.parse(e) : e)).map((e) => ({ id: e.i, at: e.t, sig: e.s, body: e.b }));
+        const events = items.map((e) => (typeof e === 'string' ? JSON.parse(e) : e)).map((e) => ({ id: e.i, at: e.t, sig: e.s, body: e.b, verified: e.v === 1 }));
         return NextResponse.json({ ok: true, events, count: events.length, nextPollSec: nextPollSec({ gotEvents: events.length > 0, streak: b.streak, active: b.active === true }) });
     } catch {
         return NextResponse.json({ ok: false, error: 'temporarily_unavailable', nextPollSec: 120 }, { status: 503 });
