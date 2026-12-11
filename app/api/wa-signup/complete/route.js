@@ -12,6 +12,7 @@ const fail = (error, status = 400) => NextResponse.json({ ok: false, error }, { 
 export async function POST(req) {
     if (!signupEnabled()) return new NextResponse('Not activated', { status: 404 });
     const b = await req.json().catch(() => ({}));
+    const coexistence = b.coexistence === true;      // the number is already on the WhatsApp Business app: Meta keeps it registered, so we must NOT call /register
     const state = String(b.state || ''); const code = String(b.code || ''); const wabaId = String(b.wabaId || ''); const phoneNumberId = String(b.phoneNumberId || '');
     if (!STATE_RE.test(state) || !CODE_RE.test(code) || !DIGITS.test(wabaId) || !DIGITS.test(phoneNumberId)) return fail('bad_request');
     if (!(await allow(`wasu:cip:${clientIp(req)}`, 30, 3600)) || !(await allow(`wasu:cs:${state}`, 5, 900))) return fail('rate_limited', 429);
@@ -25,10 +26,12 @@ export async function POST(req) {
         const nums = await graph(`${wabaId}/phone_numbers`, { token, query: { fields: 'id', limit: 100 } });
         if (!(nums.data || []).some((n) => String(n.id) === phoneNumberId)) throw new Error('That phone number is not on the WhatsApp account that signed up.');
         await graph(`${wabaId}/subscribed_apps`, { method: 'POST', token });
-        const pin = newPin(); let registerError = null;
-        try { await graph(`${phoneNumberId}/register`, { method: 'POST', token, body: { messaging_product: 'whatsapp', pin } }); }
-        catch (e) { registerError = String(e.message || 'Could not register the number.').slice(0, 200); }
-        await kv.set(key, { k: rec.k, m: rec.m, h: rec.h, t: rec.t, st: 'ready', w: wabaId, p: phoneNumberId, enc: seal({ token, pin }, state), re: registerError }, { ex: READY_TTL });
+        const pin = coexistence ? null : newPin(); let registerError = null;
+        if (!coexistence) {
+            try { await graph(`${phoneNumberId}/register`, { method: 'POST', token, body: { messaging_product: 'whatsapp', pin } }); }
+            catch (e) { registerError = String(e.message || 'Could not register the number.').slice(0, 200); }
+        }
+        await kv.set(key, { k: rec.k, m: rec.m, h: rec.h, t: rec.t, st: 'ready', w: wabaId, p: phoneNumberId, enc: seal({ token, pin }, state), re: registerError, co: coexistence ? 1 : 0 }, { ex: READY_TTL });
         return NextResponse.json({ ok: true });
     } catch (e) {
         const msg = String((e && e.message) || 'Signup could not be completed.').slice(0, 200);

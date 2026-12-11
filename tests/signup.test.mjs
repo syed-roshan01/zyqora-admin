@@ -106,3 +106,12 @@ test('relay trust: only the shared endpoint (which verifies the signature on the
 });
 
 test.after(() => { globalThis.fetch = realFetch; });
+
+test('signup: coexistence (number already on the WhatsApp Business app) never calls /register and hands over no PIN', async () => {
+    on(); const { json: { state } } = await begin();
+    const f = await finish(state, { coexistence: true }); assert.equal(f.status, 200, f.text);
+    assert.ok(graphCalls.find((c) => c.path === '1111111/subscribed_apps'), 'the WABA is still subscribed to the app');
+    assert.ok(!graphCalls.some((c) => c.path === '2222222/register'), 'registering a number that is in use in the app would take it away from the app');
+    const c = await collect(state); assert.equal(c.json.status, 'ready'); assert.equal(c.json.coexistence, true); assert.equal(c.json.pin, null); assert.equal(c.json.accessToken, TOKEN);
+    const s2 = (await begin()).json.state; await finish(s2); const c2 = await collect(s2); assert.equal(c2.json.coexistence, false); assert.match(c2.json.pin, /^\d{6}$/);   // normal signups unchanged
+});

@@ -22,5 +22,5 @@ export async function POST(req) {
     if (rec.st === 'failed') { await kv.del(key); return NextResponse.json({ ok: true, status: 'failed', error: rec.err || 'Signup failed.' }); }
     let sec; try { sec = open(rec.enc, state); } catch { await kv.del(key); return NextResponse.json({ ok: true, status: 'failed', error: 'Signup data could not be read. Start again.' }); }
     await kv.del(key);                                              // one-time hand-over: the server keeps nothing afterwards
-    return NextResponse.json({ ok: true, status: 'ready', accessToken: sec.token, pin: sec.pin, wabaId: rec.w, phoneNumberId: rec.p, registerError: rec.re || null });
+    return NextResponse.json({ ok: true, status: 'ready', accessToken: sec.token, pin: sec.pin || null, wabaId: rec.w, phoneNumberId: rec.p, registerError: rec.re || null, coexistence: rec.co === 1 });
 }

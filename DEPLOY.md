@@ -138,3 +138,7 @@ Endpoints (disabled/404 until `META_APP_SECRET` is set in Vercel env; server-sid
 - Optional: `META_APP_ID` (default Zyqora's app), `META_ES_CONFIG_ID` (Facebook Login for Business configuration id), `META_GRAPH_VERSION`.
 - Page: `https://admin.zyqora.in/connect?state=…` (opened by the Zyqora app). Meta settings needed: Facebook Login for Business → "Login with the JavaScript SDK" = Yes, Allowed Domains includes `https://admin.zyqora.in/`.
 - Data handling: Vercel KV briefly holds a signup record (`wasu:<state>`, 15 min) and, after Meta returns, the customer token AES-256-GCM encrypted (≤10 min, deleted on hand-over). Relay queue items from `/api/wa-relay/global` carry `v:1` so apps trust only server-verified events for Facebook-connected accounts.
+
+## Coexistence
+
+The /connect page offers "I already use this number in the WhatsApp Business app". That path launches Embedded Signup with featureType whatsapp_business_app_onboarding, skips /register in /api/wa-signup/complete and returns no PIN from /claim. Subscribe the Meta app webhook to history, smb_app_state_sync, smb_message_echoes and account_update. History arrives through the relay queue (cap 200 items), so large imports are best-effort; raise QUEUE_CAP in the relay if needed.
